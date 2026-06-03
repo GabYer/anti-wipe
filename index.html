@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anti-Wipe — Проверка авторства кода</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
+  .card {
+    background: #1a1d27;
+    border: 1px solid #2d3148;
+    border-radius: 16px;
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 660px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  h1 { font-size: 1.6rem; font-weight: 700; color: #a78bfa; margin-bottom: 0.25rem; }
+  .subtitle { font-size: 0.85rem; color: #64748b; margin-bottom: 2rem; }
+
+  label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.4rem; letter-spacing: 0.05em; text-transform: uppercase; }
+
+  input[type="text"] {
+    width: 100%;
+    background: #0f1117;
+    border: 1px solid #2d3148;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    color: #e2e8f0;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: #7c3aed; }
+  input[type="text"]::placeholder { color: #3d4466; }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.75rem 1.5rem;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-primary { background: #7c3aed; color: #fff; width: 100%; margin-top: 1rem; }
+  .btn-primary:hover:not(:disabled) { background: #6d28d9; }
+
+  .btn-secondary { background: #2d3148; color: #e2e8f0; }
+  .btn-secondary:hover:not(:disabled) { background: #363b5a; }
+
+  .status {
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+    color: #64748b;
+    text-align: center;
+    min-height: 1.2rem;
+  }
+  .status.error { color: #f87171; }
+
+  /* Quiz */
+  #quiz { display: none; }
+
+  .progress-bar-wrap {
+    background: #0f1117;
+    border-radius: 99px;
+    height: 6px;
+    margin-bottom: 1.75rem;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    background: #7c3aed;
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+
+  .question-counter { font-size: 0.78rem; color: #64748b; margin-bottom: 0.5rem; }
+  .question-text { font-size: 1.05rem; line-height: 1.55; margin-bottom: 1.5rem; font-weight: 500; }
+
+  .options { display: flex; flex-direction: column; gap: 0.6rem; }
+
+  .option-btn {
+    background: #0f1117;
+    border: 1px solid #2d3148;
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 0.9rem;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .option-btn:hover:not(:disabled) { border-color: #7c3aed; background: #1a1d27; }
+  .option-btn.correct  { border-color: #22c55e; background: rgba(34,197,94,0.1); color: #86efac; }
+  .option-btn.wrong    { border-color: #ef4444; background: rgba(239,68,68,0.1); color: #fca5a5; }
+  .option-btn.revealed { border-color: #22c55e; background: rgba(34,197,94,0.07); color: #86efac; }
+
+  .explanation {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: #0f1117;
+    border-left: 3px solid #7c3aed;
+    border-radius: 6px;
+    font-size: 0.83rem;
+    color: #94a3b8;
+    line-height: 1.5;
+    display: none;
+  }
+
+  .quiz-footer { margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 0.75rem; }
+
+  /* Result */
+  #result { display: none; text-align: center; }
+
+  .verdict {
+    font-size: 1.8rem;
+    font-weight: 800;
+    margin: 1rem 0 0.25rem;
+  }
+  .verdict.pass  { color: #22c55e; }
+  .verdict.fail  { color: #ef4444; }
+
+  .score-text { color: #94a3b8; font-size: 0.95rem; margin-bottom: 2rem; }
+
+  .score-ring {
+    width: 100px;
+    height: 100px;
+    margin: 0 auto 1rem;
+  }
+
+  .btn-restart { background: #2d3148; color: #e2e8f0; margin-top: 1rem; }
+  .btn-restart:hover { background: #363b5a; }
+
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid #4c1d95;
+    border-top-color: #a78bfa;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Setup screen -->
+  <div id="setup">
+    <h1>Anti-Wipe</h1>
+    <p class="subtitle">Проверка авторства студенческого кода</p>
+
+    <label for="repoUrl">Ссылка на GitHub репозиторий</label>
+    <input type="text" id="repoUrl" placeholder="https://github.com/user/repo" autocomplete="off">
+
+    <button class="btn-primary" id="startBtn" onclick="startAnalysis()">Сгенерировать вопросы</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <!-- Quiz screen -->
+  <div id="quiz">
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="question-counter" id="questionCounter"></div>
+    <div class="question-text" id="questionText"></div>
+    <div class="options" id="optionsContainer"></div>
+    <div class="explanation" id="explanation"></div>
+    <div class="quiz-footer">
+      <button class="btn-secondary" onclick="restartFull()">Начать заново</button>
+      <button class="btn-primary" id="nextBtn" style="width:auto" onclick="nextQuestion()" disabled>Далее →</button>
+    </div>
+  </div>
+
+  <!-- Result screen -->
+  <div id="result">
+    <svg class="score-ring" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="42" fill="none" stroke="#1a1d27" stroke-width="10"/>
+      <circle id="scoreCircle" cx="50" cy="50" r="42" fill="none" stroke="#7c3aed"
+              stroke-width="10" stroke-linecap="round"
+              stroke-dasharray="264" stroke-dashoffset="264"
+              transform="rotate(-90 50 50)"
+              style="transition: stroke-dashoffset 1s ease"/>
+    </svg>
+    <div class="verdict" id="verdictText"></div>
+    <div class="score-text" id="scoreText"></div>
+    <button class="btn-primary btn-restart" onclick="restartFull()">Начать заново</button>
+  </div>
+
+</div>
+
+<script>
+  let questions = [];
+  let current = 0;
+  let score = 0;
+  let answered = false;
+
+  async function startAnalysis() {
+    const url = document.getElementById('repoUrl').value.trim();
+    if (!url) { setStatus('Введите ссылку на репозиторий', true); return; }
+
+    const btn = document.getElementById('startBtn');
+    btn.disabled = true;
+    setStatus('<span class="spinner"></span>Загружаю код и генерирую вопросы… это может занять до 2 минут');
+
+    try {
+      const res = await fetch('/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repo_url: url }),
+        signal: AbortSignal.timeout(150_000),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Неизвестная ошибка');
+      if (!data.questions || !data.questions.length) throw new Error('Вопросы не получены');
+
+      questions = data.questions;
+      current = 0;
+      score = 0;
+      showQuiz();
+    } catch (e) {
+      setStatus(e.message || 'Ошибка соединения', true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function setStatus(html, isError = false) {
+    const el = document.getElementById('status');
+    el.innerHTML = html;
+    el.className = 'status' + (isError ? ' error' : '');
+  }
+
+  function showQuiz() {
+    document.getElementById('setup').style.display = 'none';
+    document.getElementById('quiz').style.display = 'block';
+    document.getElementById('result').style.display = 'none';
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    answered = false;
+    const q = questions[current];
+    const total = questions.length;
+
+    document.getElementById('progressFill').style.width = (current / total * 100) + '%';
+    document.getElementById('questionCounter').textContent = `Вопрос ${current + 1} из ${total}`;
+    document.getElementById('questionText').textContent = q.q;
+    document.getElementById('explanation').style.display = 'none';
+    document.getElementById('explanation').textContent = '';
+    document.getElementById('nextBtn').disabled = true;
+
+    const container = document.getElementById('optionsContainer');
+    container.innerHTML = '';
+    q.options.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.textContent = opt;
+      btn.onclick = () => selectAnswer(i);
+      container.appendChild(btn);
+    });
+  }
+
+  function selectAnswer(idx) {
+    if (answered) return;
+    answered = true;
+
+    const q = questions[current];
+    const correct = q.answer;
+    const buttons = document.querySelectorAll('.option-btn');
+
+    buttons.forEach((btn, i) => {
+      btn.disabled = true;
+      if (i === correct && i === idx) btn.classList.add('correct');
+      else if (i === idx)             btn.classList.add('wrong');
+      else if (i === correct)         btn.classList.add('revealed');
+    });
+
+    if (idx === correct) score++;
+
+    if (q.explanation) {
+      const exp = document.getElementById('explanation');
+      exp.textContent = '💡 ' + q.explanation;
+      exp.style.display = 'block';
+    }
+
+    const nextBtn = document.getElementById('nextBtn');
+    nextBtn.disabled = false;
+    nextBtn.textContent = current < questions.length - 1 ? 'Далее →' : 'Результат';
+  }
+
+  function nextQuestion() {
+    if (!answered) return;
+    current++;
+    if (current >= questions.length) {
+      showResult();
+    } else {
+      renderQuestion();
+    }
+  }
+
+  function showResult() {
+    document.getElementById('quiz').style.display = 'none';
+    document.getElementById('result').style.display = 'block';
+
+    const total = questions.length;
+    const pct = Math.round(score / total * 100);
+    const pass = pct >= 70;
+
+    document.getElementById('verdictText').textContent = pass ? '✓ Написал сам' : '⚠ Подозрительно';
+    document.getElementById('verdictText').className = 'verdict ' + (pass ? 'pass' : 'fail');
+    document.getElementById('scoreText').textContent = `Правильных ответов: ${score} из ${total} (${pct}%)`;
+
+    const circle = document.getElementById('scoreCircle');
+    circle.style.stroke = pass ? '#22c55e' : '#ef4444';
+    const circumference = 264;
+    setTimeout(() => {
+      circle.style.strokeDashoffset = circumference - (circumference * pct / 100);
+    }, 50);
+  }
+
+  function restartFull() {
+    questions = [];
+    current = 0;
+    score = 0;
+    setStatus('');
+    document.getElementById('setup').style.display = 'block';
+    document.getElementById('quiz').style.display = 'none';
+    document.getElementById('result').style.display = 'none';
+  }
+
+  document.getElementById('repoUrl').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startAnalysis();
+  });
+</script>
+</body>
+</html>
